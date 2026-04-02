@@ -1,0 +1,22 @@
+{
+  "project_name": "DriftGuard",
+  "data_path": "data/sample_churn_reference.csv",
+  "current_data_path": "data/sample_churn_current.csv",
+  "target_column": "churn",
+  "timestamp_column": "event_date",
+  "id_column": "customer_id",
+  "test_size": 0.25,
+  "random_state": 42,
+  "learning_rate": 0.05,
+  "epochs": 800,
+  "l2": 0.001,
+  "drift_threshold": 0.2,
+  "performance_drop_threshold": 0.05,
+  "probability_threshold": 0.5,
+  "artifacts_dir": "artifacts",
+  "reports_dir": "artifacts/reports",
+  "model_path": "artifacts/model.pkl",
+  "numeric_features": [],
+  "categorical_features": []
+}
+

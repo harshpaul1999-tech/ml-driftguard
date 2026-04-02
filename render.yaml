@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: driftguard
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install --upgrade pip setuptools wheel && pip install ".[full]"
+    startCommand: python -m driftguard bootstrap-serve --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: DRIFTGUARD_ALERT_WEBHOOK_URL
+        sync: false
+      - key: DRIFTGUARD_SLACK_WEBHOOK_URL
+        sync: false
+      - key: DRIFTGUARD_ALERT_EMAIL_TO
+        sync: false
+      - key: DRIFTGUARD_ALERT_EMAIL_FROM
+        sync: false
+      - key: DRIFTGUARD_SMTP_HOST
+        sync: false
+      - key: DRIFTGUARD_SMTP_PORT
+        value: "587"
+      - key: DRIFTGUARD_SMTP_USERNAME
+        sync: false
+      - key: DRIFTGUARD_SMTP_PASSWORD
+        sync: false
+      - key: DRIFTGUARD_SMTP_USE_TLS
+        value: "true"

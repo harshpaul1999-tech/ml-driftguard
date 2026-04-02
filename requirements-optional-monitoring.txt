@@ -1,0 +1,2 @@
+mlflow>=2.12
+evidently>=0.4

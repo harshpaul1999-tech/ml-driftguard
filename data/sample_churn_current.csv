@@ -1,0 +1,14 @@
+customer_id,event_date,tenure,monthly_charges,total_charges,support_tickets,contract_type,region,payment_method,internet_service,avg_session_minutes,churn
+C101,2025-03-03,1,96.2,96.2,6,month-to-month,north,cash,fiber,12,1
+C102,2025-03-05,4,92.5,370.0,7,month-to-month,west,cash,fiber,14,1
+C103,2025-03-06,6,88.1,528.6,5,month-to-month,east,card,fiber,16,1
+C104,2025-03-08,8,80.4,643.2,4,month-to-month,north,cash,fiber,18,1
+C105,2025-03-10,11,77.9,856.9,4,month-to-month,west,card,fiber,20,1
+C106,2025-03-12,14,72.8,1019.2,3,month-to-month,east,upi,fiber,23,1
+C107,2025-03-15,17,69.5,1181.5,3,month-to-month,north,cash,fiber,24,1
+C108,2025-03-17,19,65.4,1242.6,2,one-year,west,card,cable,29,0
+C109,2025-03-20,23,64.1,1474.3,2,one-year,east,upi,cable,31,0
+C110,2025-03-22,26,59.8,1554.8,1,one-year,south,card,cable,36,0
+C111,2025-03-25,29,58.3,1690.7,1,one-year,west,card,cable,37,0
+C112,2025-03-28,32,55.7,1782.4,1,one-year,east,upi,cable,39,0
+

@@ -1,0 +1,33 @@
+services:
+  driftguard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      DRIFTGUARD_ALERT_WEBHOOK_URL: ${DRIFTGUARD_ALERT_WEBHOOK_URL:-}
+      DRIFTGUARD_SLACK_WEBHOOK_URL: ${DRIFTGUARD_SLACK_WEBHOOK_URL:-}
+      DRIFTGUARD_ALERT_EMAIL_TO: ${DRIFTGUARD_ALERT_EMAIL_TO:-}
+      DRIFTGUARD_ALERT_EMAIL_FROM: ${DRIFTGUARD_ALERT_EMAIL_FROM:-}
+      DRIFTGUARD_SMTP_HOST: ${DRIFTGUARD_SMTP_HOST:-}
+      DRIFTGUARD_SMTP_PORT: ${DRIFTGUARD_SMTP_PORT:-587}
+      DRIFTGUARD_SMTP_USERNAME: ${DRIFTGUARD_SMTP_USERNAME:-}
+      DRIFTGUARD_SMTP_PASSWORD: ${DRIFTGUARD_SMTP_PASSWORD:-}
+      DRIFTGUARD_SMTP_USE_TLS: ${DRIFTGUARD_SMTP_USE_TLS:-true}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./artifacts/customer_churn:/app/artifacts/customer_churn:ro
+    command:
+      - python
+      - -m
+      - driftguard
+      - serve
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --model-path
+      - /app/artifacts/customer_churn/model.pkl

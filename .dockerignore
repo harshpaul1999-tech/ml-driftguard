@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.coverage
+artifacts/
+data/
+tests/
+docs/
+driftguard.egg-info/
+.git/
+*.pkl
+*.joblib
+*.log
