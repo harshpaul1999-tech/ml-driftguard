@@ -1,0 +1,78 @@
+{
+  "name": "DriftGuard Alert Email Relay",
+  "active": false,
+  "settings": {},
+  "nodes": [
+    {
+      "id": "driftguard-webhook",
+      "name": "DriftGuard Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        320,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "driftguard-alert",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "format-alert-email",
+      "name": "Format Alert Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const alertSummary = $json.alert_summary || {};\nconst alerts = Array.isArray($json.alerts) ? $json.alerts : [];\nconst stageName = $json.stage_name || 'monitoring';\nconst runName = $json.run_name || 'DriftGuard run';\nconst activeCount = Number(alertSummary.active_alert_count || alerts.length || 0);\nconst highestSeverity = alertSummary.highest_severity || 'info';\nconst subject = `DriftGuard alert: ${activeCount} active ${activeCount === 1 ? 'issue' : 'issues'} for ${runName}`;\n\nconst bodyLines = [\n  `DriftGuard alert payload received for ${runName} (${stageName}).`,\n  '',\n  `Active alerts: ${activeCount}`,\n  `Highest severity: ${highestSeverity}`,\n  `Stage: ${stageName}`,\n  `Run: ${runName}`,\n];\n\nfor (const alert of alerts) {\n  bodyLines.push('');\n  bodyLines.push(`- ${String(alert.severity || 'info').toUpperCase()} | ${alert.title || 'Untitled alert'}`);\n  if (alert.message) {\n    bodyLines.push(`  ${alert.message}`);\n  }\n  if (alert.recommended_action) {\n    bodyLines.push(`  Action: ${alert.recommended_action}`);\n  }\n}\n\nbodyLines.push('');\nbodyLines.push('This message was relayed by n8n from the DriftGuard webhook.');\n\nreturn {\n  json: {\n    ...$json,\n    email_subject: subject,\n    email_text: bodyLines.join('\\n'),\n  },\n};"
+      }
+    },
+    {
+      "id": "send-email-smtp",
+      "name": "Send Email (SMTP)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 1,
+      "position": [
+        920,
+        300
+      ],
+      "parameters": {
+        "fromEmail": "={{ $env.DRIFTGUARD_ALERT_EMAIL_FROM || 'alerts@example.com' }}",
+        "toEmail": "={{ $env.DRIFTGUARD_ALERT_EMAIL_TO || 'your-email@example.com' }}",
+        "subject": "={{ $json.email_subject }}",
+        "text": "={{ $json.email_text }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "DriftGuard Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format Alert Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email (SMTP)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
