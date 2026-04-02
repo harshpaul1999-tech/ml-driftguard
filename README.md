@@ -2,6 +2,10 @@
 
 DriftGuard is an end-to-end machine learning project that predicts churn, monitors model health after deployment, detects data drift, and retrains automatically when the production data stops looking like the training data.
 
+## Repo boundary
+This repository is standalone and is not part of the movie performance insight generator project.
+It has its own GitHub repo, deployment config, history store, registry, and CI workflow.
+
 ## What this project actually does
 - Trains a churn model on reference data.
 - Saves the trained model as a reusable bundle.
