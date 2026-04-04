@@ -147,3 +147,34 @@ PYTHONPATH=ml-driftguard python3 -m driftguard serve \
 
 Open `http://127.0.0.1:8000/dashboard` for the dashboard, `http://127.0.0.1:8000/health` for service health, and `http://127.0.0.1:8000/monitoring` for the latest observability summary.
 Use `http://127.0.0.1:8000/alerts` to inspect the current alert payload.
+
+## Verified smoke tests
+These are the exact responses from the live Render service and the local n8n relay after the final deploys.
+
+```json
+GET /health
+{"status":"ok","model_loaded":true,"model_path":"/opt/render/project/src/artifacts/customer_churn/model.pkl","observability_summary_path":"/opt/render/project/src/artifacts/customer_churn/reports/observability_summary.json","observability_available":true,"mlflow_run_id":"ea1dcdc34da34859abea2de0f8a0cf0e","active_alerts":0,"highest_alert_severity":"info","alert_channels":[],"history_store_path":"/opt/render/project/src/artifacts/customer_churn/history/observability.sqlite","history_entries":1,"registry_store_path":null,"registry_versions":0}
+```
+
+```json
+POST /predict
+{"prediction":1,"probability":0.9747834715686503,"threshold":0.5}
+```
+
+```json
+POST /predict/batch
+{"count":2,"threshold":0.5,"predictions":[{"index":0,"prediction":1,"probability":0.9747834715686503},{"index":1,"prediction":1,"probability":0.9978428444986183}],"summary":{"mean_probability":0.9863131580336343,"max_probability":0.9978428444986183,"min_probability":0.9747834715686503,"positive_rate":1.0}}
+```
+
+```text
+Local n8n webhook test
+200 {"message":"Workflow was started"}
+```
+
+## Resume Bullets
+Ready-to-paste bullets for a resume or LinkedIn project section:
+
+- Built an end-to-end churn prediction and monitoring system with automated drift detection and retraining; a simulated drift batch surfaced `1.4211` PSI and triggered a model promotion after retraining.
+- Deployed a Dockerized FastAPI service on Render with `/predict`, `/predict/batch`, `/health`, `/monitoring`, `/alerts`, `/history`, `/registry`, and `/metrics` endpoints.
+- Added MLflow and Evidently observability plus n8n webhook alerting, and verified the live service reports a populated `mlflow_run_id` with `active_alerts: 0`.
+- Reached `0.9456` test ROC-AUC on the churn dataset and improved the drifted current-batch ROC-AUC from `0.9091` to `0.9147` after retraining.
