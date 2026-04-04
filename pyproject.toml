@@ -7,7 +7,7 @@ name = "driftguard"
 version = "0.1.0"
 description = "End-to-end churn modeling pipeline with drift detection and auto-retraining"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
   "numpy>=1.24",
   "pandas>=2.0"

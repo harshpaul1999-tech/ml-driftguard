@@ -107,7 +107,7 @@ def _import_evidently() -> dict[str, Any] | None:
     try:
         from evidently import BinaryClassification, DataDefinition, Dataset, Report
         from evidently.presets import ClassificationPreset, DataDriftPreset
-    except ImportError:
+    except Exception:
         return None
     return {
         "BinaryClassification": BinaryClassification,
