@@ -434,34 +434,41 @@ def record_observability(
     if mlflow is None:
         report_notes.append("MLflow is not installed; tracking was skipped.")
     else:
+        run_id: str | None = None
         try:
-            if hasattr(mlflow, "end_run"):
-                mlflow.end_run()
-            mlflow.set_tracking_uri(tracking_uri_value)
+            from mlflow.tracking import MlflowClient
+
             if experiment_name is None:
                 experiment_name = f"DriftGuard::{stage_name}"
-            mlflow.set_experiment(experiment_name)
-            with mlflow.start_run(run_name=run_name) as run:
-                run_id = run.info.run_id
-                if flattened_params:
-                    mlflow.log_params(flattened_params)
-                if flattened_tags:
-                    if hasattr(mlflow, "set_tags"):
-                        mlflow.set_tags(flattened_tags)
-                    else:  # pragma: no cover - compatibility fallback
-                        for key, value in flattened_tags.items():
-                            mlflow.set_tag(key, value)
-                if flattened_metrics:
-                    mlflow.log_metrics(flattened_metrics)
-                for label, path in resolved_artifact_paths.items():
-                    if path.is_dir():
-                        mlflow.log_artifacts(str(path), artifact_path=label)
-                    elif path.exists():
-                        mlflow.log_artifact(str(path), artifact_path=label)
+            client = MlflowClient(tracking_uri=tracking_uri_value)
+            experiment = client.get_experiment_by_name(experiment_name)
+            if experiment is None:
+                experiment_id = client.create_experiment(experiment_name)
+            else:
+                experiment_id = experiment.experiment_id
+
+            run = client.create_run(
+                experiment_id,
+                tags={"mlflow.runName": run_name, **flattened_tags},
+            )
+            run_id = run.info.run_id
+            for key, value in flattened_params.items():
+                client.log_param(run_id, key, value)
+            for key, value in flattened_metrics.items():
+                client.log_metric(run_id, key, value)
+            for label, path in resolved_artifact_paths.items():
+                if path.is_dir():
+                    client.log_artifacts(run_id, str(path), artifact_path=label)
+                elif path.exists():
+                    client.log_artifact(run_id, str(path), artifact_path=label)
+            client.set_terminated(run_id, status="FINISHED")
         except Exception as exc:  # pragma: no cover - defensive fallback
-            if hasattr(mlflow, "end_run"):
+            if run_id is not None:
                 try:
-                    mlflow.end_run()
+                    from mlflow.tracking import MlflowClient
+
+                    client = MlflowClient(tracking_uri=tracking_uri_value)
+                    client.set_terminated(run_id, status="FAILED")
                 except Exception:
                     pass
             report_notes.append(f"MLflow tracking failed: {exc}")
