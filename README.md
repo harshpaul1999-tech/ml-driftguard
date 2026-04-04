@@ -171,6 +171,24 @@ Local n8n webhook test
 200 {"message":"Workflow was started"}
 ```
 
+## Screenshots
+These captures were taken from the live Render deployment after the final MLflow and alerting fixes.
+
+![Dashboard](docs/assets/screenshots/dashboard.png)
+
+![Health](docs/assets/screenshots/health.png)
+
+![Monitoring](docs/assets/screenshots/monitoring.png)
+
+![Alerts](docs/assets/screenshots/alerts.png)
+
+![Metrics](docs/assets/screenshots/metrics.png)
+
+## Demo Video
+Walkthrough of the dashboard and monitoring flow:
+
+- [driftguard-demo.webm](docs/assets/demo/driftguard-demo.webm)
+
 ## Resume Bullets
 Ready-to-paste bullets for a resume or LinkedIn project section:
 
