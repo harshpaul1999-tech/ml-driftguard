@@ -452,16 +452,33 @@ def record_observability(
                 tags={"mlflow.runName": run_name, **flattened_tags},
             )
             run_id = run.info.run_id
+            summary.run_id = run_id
+
+            mlflow_warnings: list[str] = []
             for key, value in flattened_params.items():
-                client.log_param(run_id, key, value)
+                try:
+                    client.log_param(run_id, key, value)
+                except Exception as exc:  # pragma: no cover - defensive fallback
+                    mlflow_warnings.append(f"param {key}: {exc}")
             for key, value in flattened_metrics.items():
-                client.log_metric(run_id, key, value)
+                try:
+                    client.log_metric(run_id, key, value)
+                except Exception as exc:  # pragma: no cover - defensive fallback
+                    mlflow_warnings.append(f"metric {key}: {exc}")
             for label, path in resolved_artifact_paths.items():
-                if path.is_dir():
-                    client.log_artifacts(run_id, str(path), artifact_path=label)
-                elif path.exists():
-                    client.log_artifact(run_id, str(path), artifact_path=label)
-            client.set_terminated(run_id, status="FINISHED")
+                try:
+                    if path.is_dir():
+                        client.log_artifacts(run_id, str(path), artifact_path=label)
+                    elif path.exists():
+                        client.log_artifact(run_id, str(path), artifact_path=label)
+                except Exception as exc:  # pragma: no cover - defensive fallback
+                    mlflow_warnings.append(f"artifact {label}: {exc}")
+            try:
+                client.set_terminated(run_id, status="FINISHED")
+            except Exception as exc:  # pragma: no cover - defensive fallback
+                mlflow_warnings.append(f"termination: {exc}")
+            if mlflow_warnings:
+                report_notes.append(f"MLflow tracking warnings: {'; '.join(mlflow_warnings)}")
         except Exception as exc:  # pragma: no cover - defensive fallback
             if run_id is not None:
                 try:
@@ -471,7 +488,7 @@ def record_observability(
                     client.set_terminated(run_id, status="FAILED")
                 except Exception:
                     pass
-            report_notes.append(f"MLflow tracking failed: {exc}")
+            report_notes.append(f"MLflow tracking failed during run creation: {exc}")
 
     summary.run_id = run_id
     summary.experiment_name = experiment_name
