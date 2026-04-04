@@ -15,6 +15,7 @@ from .train import train_from_dataframe
 from .versioning import load_registry_snapshot
 
 
+# Fallback request schema used when no model bundle is available yet.
 CHURN_API_FEATURES: list[tuple[str, str]] = [
     ("age", "Age"),
     ("gender", "Gender"),
@@ -50,14 +51,31 @@ def _payload_to_mapping(payload: Any) -> dict[str, Any]:
     raise TypeError("Prediction payload must behave like a mapping.")
 
 
-def _prediction_frame_from_mapping(payload: Mapping[str, Any]) -> pd.DataFrame:
-    feature_map = {api_name: model_name for api_name, model_name in CHURN_API_FEATURES}
+def _prediction_feature_specs(bundle: ModelBundle | None) -> list[tuple[str, type, Any]]:
+    metadata = bundle.metadata if bundle is not None and isinstance(bundle.metadata, Mapping) else {}
+    numeric_features = [str(name) for name in metadata.get("numeric_features") or []]
+    categorical_features = [str(name) for name in metadata.get("categorical_features") or []]
+
+    if numeric_features or categorical_features:
+        specs: list[tuple[str, type, Any]] = []
+        specs.extend((name, float, None) for name in numeric_features)
+        specs.extend((name, str, None) for name in categorical_features)
+        return specs
+
+    fallback_specs: list[tuple[str, type, Any]] = []
+    for api_name, model_name in CHURN_API_FEATURES:
+        annotation: type = float if api_name not in {"gender", "subscription_type", "contract_length"} else str
+        fallback_specs.append((api_name, annotation, model_name))
+    return fallback_specs
+
+
+def _prediction_frame_from_mapping(payload: Mapping[str, Any], feature_names: list[str]) -> pd.DataFrame:
     resolved = {}
-    for api_name, model_name in feature_map.items():
-        if api_name not in payload:
-            raise KeyError(f"Missing required feature: {api_name}")
-        resolved[model_name] = payload[api_name]
-    return pd.DataFrame([resolved])
+    for feature_name in feature_names:
+        if feature_name not in payload:
+            raise KeyError(f"Missing required feature: {feature_name}")
+        resolved[feature_name] = payload[feature_name]
+    return pd.DataFrame([resolved], columns=feature_names)
 
 
 def _summary_path_for_model(model_path: Path) -> Path:
@@ -178,8 +196,9 @@ def _build_prediction_payload(
     payload: Mapping[str, Any],
     *,
     threshold: float,
+    feature_names: list[str],
 ) -> dict[str, Any]:
-    frame = _prediction_frame_from_mapping(payload)
+    frame = _prediction_frame_from_mapping(payload, feature_names)
     probability = float(bundle.predict_proba(frame)[0])
     prediction = int(probability >= threshold)
     return {
@@ -194,13 +213,14 @@ def _build_batch_predictions(
     records: list[Mapping[str, Any]],
     *,
     threshold: float,
+    feature_names: list[str],
 ) -> list[dict[str, Any]]:
     if not records:
         return []
     rows: list[dict[str, Any]] = []
     frames = []
     for record in records:
-        frame = _prediction_frame_from_mapping(record)
+        frame = _prediction_frame_from_mapping(record, feature_names)
         frames.append(frame)
         rows.append(record)
     batch_frame = pd.concat(frames, ignore_index=True)
@@ -225,30 +245,11 @@ def create_app(
     try:
         from fastapi import Body, FastAPI, HTTPException
         from fastapi.responses import HTMLResponse, PlainTextResponse
-        from pydantic import BaseModel, ConfigDict, Field
+        from pydantic import BaseModel, ConfigDict, Field, create_model
     except ImportError as exc:  # pragma: no cover - optional dependency
         raise RuntimeError(
             "FastAPI is not installed. Install the api extra to enable the prediction service."
         ) from exc
-
-    class ChurnFeatures(BaseModel):
-        age: float = Field(..., ge=0)
-        gender: str = Field(..., min_length=1)
-        tenure: float = Field(..., ge=0)
-        usage_frequency: float = Field(..., ge=0)
-        support_calls: float = Field(..., ge=0)
-        payment_delay: float = Field(..., ge=0)
-        subscription_type: str = Field(..., min_length=1)
-        contract_length: str = Field(..., min_length=1)
-        total_spend: float = Field(..., ge=0)
-        last_interaction: float = Field(..., ge=0)
-
-        model_config = ConfigDict(extra="forbid")
-
-    class BatchPredictionRequest(BaseModel):
-        records: list[ChurnFeatures] = Field(..., min_length=1)
-
-        model_config = ConfigDict(extra="forbid")
 
     app = FastAPI(
         title="DriftGuard Churn API",
@@ -258,6 +259,31 @@ def create_app(
     bundle = load_bundle(model_path)
     resolved_model_path = _resolve_path(model_path)
     summary_path = _summary_path_for_model(resolved_model_path)
+    prediction_feature_specs = _prediction_feature_specs(bundle)
+
+    class PredictionRequestBase(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+    prediction_fields: dict[str, tuple[type, Any]] = {}
+    for feature_name, annotation, extra in prediction_feature_specs:
+        if annotation is float:
+            prediction_fields[feature_name] = (float, Field(..., ge=0))
+        elif annotation is str:
+            prediction_fields[feature_name] = (str, Field(..., min_length=1))
+        else:  # pragma: no cover - defensive fallback
+            prediction_fields[feature_name] = (annotation, Field(...))
+
+    ChurnFeatures = create_model(  # type: ignore[assignment]
+        "ChurnFeatures",
+        __base__=PredictionRequestBase,
+        **prediction_fields,
+    )
+    BatchPredictionRequest = create_model(  # type: ignore[assignment]
+        "BatchPredictionRequest",
+        __base__=PredictionRequestBase,
+        records=(list[ChurnFeatures], Field(..., min_length=1)),
+    )
+    prediction_feature_names = list(prediction_fields.keys())
 
     app.state.model_bundle = bundle
     app.state.model_path = resolved_model_path
@@ -310,7 +336,12 @@ def create_app(
             raise HTTPException(status_code=503, detail="Model bundle is not available yet.")
         validated = ChurnFeatures.model_validate(payload)
         mapping = _payload_to_mapping(validated)
-        return _build_prediction_payload(bundle, mapping, threshold=probability_threshold)
+        return _build_prediction_payload(
+            bundle,
+            mapping,
+            threshold=probability_threshold,
+            feature_names=prediction_feature_names,
+        )
 
     @app.post("/predict/batch")
     def predict_batch(payload: dict[str, Any] = Body(...)) -> dict[str, object]:
@@ -318,7 +349,12 @@ def create_app(
             raise HTTPException(status_code=503, detail="Model bundle is not available yet.")
         validated = BatchPredictionRequest.model_validate(payload)
         records = [_payload_to_mapping(record) for record in validated.records]
-        predictions = _build_batch_predictions(bundle, records, threshold=probability_threshold)
+        predictions = _build_batch_predictions(
+            bundle,
+            records,
+            threshold=probability_threshold,
+            feature_names=prediction_feature_names,
+        )
         probabilities = [item["probability"] for item in predictions]
         return {
             "count": len(predictions),

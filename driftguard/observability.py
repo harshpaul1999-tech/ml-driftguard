@@ -435,6 +435,8 @@ def record_observability(
         report_notes.append("MLflow is not installed; tracking was skipped.")
     else:
         try:
+            if hasattr(mlflow, "end_run"):
+                mlflow.end_run()
             mlflow.set_tracking_uri(tracking_uri_value)
             if experiment_name is None:
                 experiment_name = f"DriftGuard::{stage_name}"
@@ -457,6 +459,11 @@ def record_observability(
                     elif path.exists():
                         mlflow.log_artifact(str(path), artifact_path=label)
         except Exception as exc:  # pragma: no cover - defensive fallback
+            if hasattr(mlflow, "end_run"):
+                try:
+                    mlflow.end_run()
+                except Exception:
+                    pass
             report_notes.append(f"MLflow tracking failed: {exc}")
 
     summary.run_id = run_id
