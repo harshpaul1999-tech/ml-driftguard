@@ -8,6 +8,7 @@ from .config import load_config
 from .churn import run_customer_churn_pipeline
 from .data import infer_feature_columns, load_frame
 from .monitor import drift_report
+from .multimodel import run_multimodel_customer_churn_pipeline
 from .retrain import retrain_if_needed
 from .serve import bootstrap_serve, run_server
 from .train import train_from_config
@@ -76,6 +77,27 @@ def main(argv: list[str] | None = None) -> int:
     churn_parser.add_argument("--threshold", type=float, default=0.5)
     churn_parser.add_argument("--drift-threshold", type=float, default=0.2)
     churn_parser.add_argument("--performance-drop-threshold", type=float, default=0.05)
+
+    multimodel_parser = subparsers.add_parser(
+        "customer-churn-multimodel",
+        help="Run the multi-model customer churn pipeline",
+    )
+    multimodel_parser.add_argument(
+        "--data-path",
+        required=True,
+        help="Path to customer_churn_dataset-training-master.csv",
+    )
+    multimodel_parser.add_argument(
+        "--output-dir",
+        default="artifacts/customer_churn_multimodel",
+        help="Directory where the multi-model artifacts and reports will be saved",
+    )
+    multimodel_parser.add_argument("--random-state", type=int, default=42)
+    multimodel_parser.add_argument("--val-size", type=float, default=0.15)
+    multimodel_parser.add_argument("--test-size", type=float, default=0.15)
+    multimodel_parser.add_argument("--threshold", type=float, default=0.5)
+    multimodel_parser.add_argument("--drift-threshold", type=float, default=0.2)
+    multimodel_parser.add_argument("--performance-drop-threshold", type=float, default=0.05)
 
     args = parser.parse_args(argv)
 
@@ -214,6 +236,49 @@ def main(argv: list[str] | None = None) -> int:
                 "history_store_path": str(result.history_store_path) if result.history_store_path else None,
                 "registry_store_path": str(result.registry_store_path) if result.registry_store_path else None,
                 "model_registry": result.model_registry,
+            },
+            indent=2,
+            sort_keys=True,
+        ))
+        return 0
+
+    if args.command == "customer-churn-multimodel":
+        result = run_multimodel_customer_churn_pipeline(
+            args.data_path,
+            args.output_dir,
+            random_state=args.random_state,
+            val_size=args.val_size,
+            test_size=args.test_size,
+            probability_threshold=args.threshold,
+            drift_threshold=args.drift_threshold,
+            performance_drop_threshold=args.performance_drop_threshold,
+        )
+        print(json.dumps(
+            {
+                "output_dir": str(result.output_dir),
+                "cleaned_data_path": str(result.cleaned_data_path),
+                "current_batch_path": str(result.current_batch_path),
+                "champion_bundle_path": str(result.champion_bundle_path),
+                "leaderboard_path": str(result.leaderboard_path),
+                "retrain_leaderboard_path": str(result.retrain_leaderboard_path)
+                if result.retrain_leaderboard_path
+                else None,
+                "drift_report_path": str(result.drift_report_path),
+                "promotion_summary_path": str(result.promotion_summary_path),
+                "summary_path": str(result.summary_path),
+                "baseline_champion_name": result.baseline_champion_name,
+                "champion_model_name": result.champion_model_name,
+                "retrain_recommended": result.retrain_recommended,
+                "retrain_reasons": result.retrain_reasons,
+                "retrain_promoted": result.retrain_promoted,
+                "baseline_test_metrics": result.baseline_test_metrics,
+                "baseline_current_metrics": result.baseline_current_metrics,
+                "champion_test_metrics": result.champion_test_metrics,
+                "champion_current_metrics": result.champion_current_metrics,
+                "drift_summary": result.drift_summary,
+                "leaderboard": result.leaderboard,
+                "retrain_leaderboard": result.retrain_leaderboard,
+                "sample_prediction": result.sample_prediction,
             },
             indent=2,
             sort_keys=True,
