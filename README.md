@@ -21,6 +21,7 @@ DriftGuard is an end-to-end machine learning project that predicts churn, monito
 - `data/sample_churn_reference.csv` is the training reference set.
 - `data/sample_churn_current.csv` simulates a shifted production batch.
 - `driftguard/` contains the Python package for training, drift scoring, and retraining.
+- `driftguard/multimodel.py` adds the champion-challenger churn pipeline with Logistic Regression, Random Forest, and XGBoost.
 - `Dockerfile` and `docker-compose.yml` package the API for local deployment.
 - `ROADMAP.md` lists the build order from start to finish.
 
@@ -40,7 +41,19 @@ To expose the API and observability stack, install the optional extras:
 pip install -e ".[api,monitoring]"
 ```
 
-If you prefer plain requirements files, `requirements.txt`, `requirements-optional-api.txt`, and `requirements-optional-monitoring.txt` are also included.
+To run the multi-model champion-challenger pipeline locally or in Colab:
+
+```bash
+pip install -e ".[modeling]"
+```
+
+If `xgboost` fails to load on macOS because `libomp.dylib` is missing, install it once with:
+
+```bash
+brew install libomp
+```
+
+If you prefer plain requirements files, `requirements.txt`, `requirements-optional-api.txt`, `requirements-optional-monitoring.txt`, and `requirements-optional-modeling.txt` are also included.
 
 ## API and monitoring
 The FastAPI service serves the promoted churn model and exposes:
@@ -112,6 +125,7 @@ The default container entrypoint uses `bootstrap-serve`, so the service can star
 ## Resume assets
 See the portfolio docs for the architecture diagram, demo checklist, and resume bullets:
 - [Architecture](docs/architecture.md)
+- [Multi-model findings](docs/multimodel_findings.md)
 - [Resume bullets](docs/resume_bullets.md)
 - [Demo checklist](docs/demo_checklist.md)
 
@@ -136,6 +150,29 @@ This produces:
 - versioned backup of the previous champion model
 - MLflow tracking artifacts
 - Evidently drift and classification reports
+
+## Multi-model customer churn run
+To run the champion-challenger version with Logistic Regression, Random Forest, and XGBoost:
+
+```bash
+PYTHONPATH=ml-driftguard python3 -m driftguard customer-churn-multimodel \
+  --data-path "/Users/harshpaul/Downloads/archive/customer_churn_dataset-training-master.csv" \
+  --output-dir "ml-driftguard/artifacts/customer_churn_multimodel"
+```
+
+This produces:
+- a leaderboard across the three model families
+- a promoted production artifact saved as `champion_model.joblib`
+- a drift report for the simulated current batch
+- a promotion summary that records whether retraining changed the champion
+- a sample prediction payload for the final champion model
+
+The Colab run for this setup produced these findings:
+- the champion model selected automatically was `xgboost`
+- the saved production artifact loaded successfully
+- inference on a sample record worked
+- the model predicted `Probability: 0.32459527`
+- the model predicted `Prediction: 0`
 
 ## Run the API
 After the churn pipeline has written the promoted model, start the FastAPI service with:
@@ -196,3 +233,4 @@ Ready-to-paste bullets for a resume or LinkedIn project section:
 - Deployed a Dockerized FastAPI service on Render with `/predict`, `/predict/batch`, `/health`, `/monitoring`, `/alerts`, `/history`, `/registry`, and `/metrics` endpoints.
 - Added MLflow and Evidently observability plus n8n webhook alerting, and verified the live service reports a populated `mlflow_run_id` with `active_alerts: 0`.
 - Reached `0.9456` test ROC-AUC on the churn dataset and improved the drifted current-batch ROC-AUC from `0.9091` to `0.9147` after retraining.
+- Extended the project into a champion-challenger pipeline with Logistic Regression, Random Forest, and XGBoost; the multi-model setup selected `xgboost` automatically and saved a deployable production artifact for inference.
