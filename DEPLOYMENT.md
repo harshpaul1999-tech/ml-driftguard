@@ -20,6 +20,8 @@ Recommended flow:
    - `DRIFTGUARD_SMTP_USE_TLS`
 5. Open `GET /health`, `GET /alerts`, and `GET /metrics` after deploy.
 
+If you are using n8n as the email relay, put the n8n production webhook URL into `DRIFTGUARD_ALERT_WEBHOOK_URL` in Render and let n8n fan the alert JSON out to SMTP email.
+
 The deployment uses `bootstrap-serve`, so if a promoted model is not already present in the image, DriftGuard will bootstrap a default model from `configs/default.json` and start serving it.
 
 ## Docker

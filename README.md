@@ -2,6 +2,10 @@
 
 DriftGuard is an end-to-end machine learning project that predicts churn, monitors model health after deployment, detects data drift, and retrains automatically when the production data stops looking like the training data.
 
+## Repo boundary
+This repository is standalone and is not part of the movie performance insight generator project.
+It has its own GitHub repo, deployment config, history store, registry, and CI workflow.
+
 ## What this project actually does
 - Trains a churn model on reference data.
 - Saves the trained model as a reusable bundle.
@@ -88,6 +92,10 @@ To fan them out to external systems, configure environment variables before runn
 - `DRIFTGUARD_ALERT_EMAIL_FROM`, `DRIFTGUARD_SMTP_HOST`, `DRIFTGUARD_SMTP_PORT`, `DRIFTGUARD_SMTP_USERNAME`, `DRIFTGUARD_SMTP_PASSWORD`, and `DRIFTGUARD_SMTP_USE_TLS` for SMTP delivery
 
 The dashboard surfaces active alerts, delivery channels, and the latest drift/performance thresholds. Copy `.env.example` to `.env` if you want Docker Compose to pick up the alert settings locally.
+
+If you want n8n to handle the email delivery, import [`integrations/n8n/driftguard-alert-email.json`](integrations/n8n/driftguard-alert-email.json), connect an SMTP credential in the `Send Email (SMTP)` node, publish the workflow, copy the production webhook URL, and set `DRIFTGUARD_ALERT_WEBHOOK_URL` to that URL in Render.
+
+The step-by-step relay setup is documented in [`docs/n8n-webhook-email.md`](docs/n8n-webhook-email.md).
 
 ### Historical store
 Every observability run is appended to a SQLite history store so you can track drift and performance over time.
